@@ -6,10 +6,27 @@ from PIL import Image
 import tempfile
 import time
 
+
+
 st.title("YOLOv8 Object Detection")
 
 # Load model
 model = YOLO("yolov8n.pt")
+
+def predict_result(model,results,third_value):
+    for result in results:
+        boxes = result.boxes.xyxy
+        scores = result.boxes.conf
+        class_ids = result.boxes.cls
+
+        for box, score, class_id in zip(boxes, scores, class_ids):
+            x1, y1, x2, y2 = map(int, box)
+            label = model.names[int(class_id)]
+            confidence = float(score)
+            cv2.rectangle(third_value, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            cv2.putText(third_value, f"{label} {confidence:.2f}", (x1, y1 - 10),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+
 
 option = st.radio("Select source:", ("Image", "Video Upload", "Webcam"))
 
@@ -21,21 +38,7 @@ if option == "Image":
         img_array = np.array(image)
 
         results = model.predict(source=img_array, save=False, imgsz=640, conf=0.25, device="cpu")
-
-        # parse and draw boxes
-        for result in results:
-            boxes = result.boxes.xyxy
-            scores = result.boxes.conf
-            class_ids = result.boxes.cls
-
-            for box, score, class_id in zip(boxes, scores, class_ids):
-                x1, y1, x2, y2 = map(int, box)
-                label = model.names[int(class_id)]
-                confidence = float(score)
-
-                cv2.rectangle(img_array, (x1, y1), (x2, y2), (0, 255, 0), 2)
-                cv2.putText(img_array, f"{label} {confidence:.2f}", (x1, y1 - 10),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+        predict_result(model,results,img_array)
 
         st.image(img_array, channels="BGR", caption="Detection Result", use_container_width=True)
 
@@ -57,19 +60,7 @@ elif option == "Video Upload":
                     break
 
                 results = model.predict(source=frame, save=False, imgsz=640, conf=0.25, device="cpu")
-                for result in results:
-                    boxes = result.boxes.xyxy
-                    scores = result.boxes.conf
-                    class_ids = result.boxes.cls
-
-                    for box, score, class_id in zip(boxes, scores, class_ids):
-                        x1, y1, x2, y2 = map(int, box)
-                        label = model.names[int(class_id)]
-                        confidence = float(score)
-
-                        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-                        cv2.putText(frame, f"{label} {confidence:.2f}", (x1, y1 - 10),
-                                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+                predict_result(model,results,frame)
 
                 stframe.image(frame, channels="BGR", use_container_width=True)
             cap.release()
@@ -87,19 +78,8 @@ elif option == "Webcam":
             break
 
         results = model.predict(source=frame, save=False, imgsz=640, conf=0.25, device="cpu")
-        for result in results:
-            boxes = result.boxes.xyxy
-            scores = result.boxes.conf
-            class_ids = result.boxes.cls
+        predict_result(model,results,frame)
 
-            for box, score, class_id in zip(boxes, scores, class_ids):
-                x1, y1, x2, y2 = map(int, box)
-                label = model.names[int(class_id)]
-                confidence = float(score)
-
-                cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-                cv2.putText(frame, f"{label} {confidence:.2f}", (x1, y1 - 10),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
 
         stframe.image(frame, channels="BGR", use_container_width=True)
         time.sleep(0.02)
